@@ -179,6 +179,7 @@ CREATE TABLE users (
   email       VARCHAR(255),                     -- 소셜 미동의 시 못 받음 → NULL 허용
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+  nickname_changed_at TIMESTAMPTZ,              -- 닉네임 마지막 변경 시각(7일 변경 제한용) → 변경 전 NULL [2026-07-13 추가]
   CONSTRAINT uq_user_provider UNIQUE (provider, provider_id), -- 소셜 중복 가입 방지
   CONSTRAINT chk_user_provider
     CHECK (provider IN ('GOOGLE','KAKAO','NAVER'))
