@@ -43,6 +43,7 @@ COMMENT ON TABLE teams IS '팀 마스터 데이터(6개 고정). 6행이라 별�
 CREATE TABLE reporters (
   reporter_id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name            VARCHAR(255) NOT NULL,        -- 영문 기자명
+  name_ko         VARCHAR(255),                 -- 한글 기자명(운영자 입력, 미입력 시 NULL — 계약 koName) [2026-07-20 추가]
   x_user_id       VARCHAR(100),                 -- X API용 숫자 ID(불변). 외부 식별자라 VARCHAR
   x_handle        VARCHAR(100),                 -- 사람이 알아보는 핸들(@ 제외)
   is_active       BOOLEAN NOT NULL DEFAULT true, -- 기자별 수집 활성화 여부
@@ -99,7 +100,9 @@ CREATE TABLE article_summaries (
   category       VARCHAR(20) NOT NULL,          -- 게시글 유형(dedup 라우팅 키)
   rumor_stage    VARCHAR(20),                   -- 루머 단계(임시·향후) → NULL 허용
   published_at   TIMESTAMPTZ,                   -- 발행 시점에 채움 → NULL 허용. 피드 정렬 기준
-  image_url      TEXT,                          -- 카드 표시용 대표 이미지 URL(운영 중 직접 입력) [2026-06-29 추가]
+  image_url      TEXT,                          -- 홈 카드 대표 이미지 URL(운영 중 직접 입력, 계약 mainImageUrl) [2026-06-29 추가]
+  reels_image_url  TEXT,                        -- 릴스 풀스크린 배경 이미지 URL(계약 reelsImageUrl) [2026-07-20 추가]
+  detail_image_url TEXT,                        -- 기사 세부 대표 이미지 URL(계약 detailImageUrl) [2026-07-20 추가]
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT chk_as_content_type
