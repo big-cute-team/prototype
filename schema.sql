@@ -245,9 +245,10 @@ CREATE TABLE article_views (
   user_id            BIGINT NOT NULL REFERENCES users(user_id),
   article_summary_id BIGINT NOT NULL REFERENCES article_summaries(article_summary_id),
   viewed_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
-  CONSTRAINT uq_article_view UNIQUE (user_id, article_summary_id) -- 중복 기록 방지 + "안 본 것만" 안티조인 겸용
+  view_date          DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Seoul')::date), -- KST 기준 조회일
+  CONSTRAINT uq_article_view UNIQUE (user_id, article_summary_id, view_date) -- 하루 1회 기록(일 단위 유니크). leftmost 접두(user, article)로 "안 본 것만" 안티조인도 커버
 );
-COMMENT ON TABLE article_views IS '조회 이력. 개인화 피드 "본 것 제외" + 추천 학습 재료';
+COMMENT ON TABLE article_views IS '조회 이력(사용자·기사·일 단위 1행). 일별 조회수 집계 + 개인화 피드 "본 것 제외" + 추천 학습 재료';
 
 
 -- =====================================================================
@@ -310,7 +311,7 @@ CREATE INDEX idx_name_en ON figures (name_en);
 --     - likes.user_id                     → uq_like(user_id, article_summary_id) 커버
 --     - comment_likes.user_id             → uq_comment_like(user_id, comment_id) 커버
 --     - comments.article_summary_id       → idx_cmt(article_summary_id, ...) 커버
---     - article_views.user_id             → uq_article_view(user_id, article_summary_id) 커버
+--     - article_views.user_id             → uq_article_view(user_id, article_summary_id, view_date) 커버
 --     - debate_votes.user_id              → uq_debate_vote(user_id, debate_id) 커버
 --     - debates.article_summary_id        → uq_debate_article(article_summary_id) 커버
 --     - unmatched_keywords.keyword 조회   → uq_unmatched_keyword 커버
