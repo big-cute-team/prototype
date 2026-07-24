@@ -13,6 +13,12 @@
 -- =====================================================================
 
 -- ---------------------------------------------------------------------
+-- 0-a. 확장: pgvector (같은 이슈 묶기 임베딩 벡터, KAN-302) [2026-07-24 추가]
+--    Supabase·AWS RDS(PostgreSQL) 모두 지원. article_summaries.embedding 에서 사용.
+-- ---------------------------------------------------------------------
+CREATE EXTENSION IF NOT EXISTS vector;
+
+-- ---------------------------------------------------------------------
 -- 0. 공통: updated_at 자동 갱신 트리거 함수
 --    (MySQL의 ON UPDATE CURRENT_TIMESTAMP 대응)
 -- ---------------------------------------------------------------------
@@ -103,6 +109,7 @@ CREATE TABLE article_summaries (
   image_url      TEXT,                          -- 홈 카드 대표 이미지 URL(운영 중 직접 입력, 계약 mainImageUrl) [2026-06-29 추가]
   reels_image_url  TEXT,                        -- 릴스 풀스크린 배경 이미지 URL(계약 reelsImageUrl) [2026-07-20 추가]
   detail_image_url TEXT,                        -- 기사 세부 대표 이미지 URL(계약 detailImageUrl) [2026-07-20 추가]
+  embedding      vector(768),                   -- 같은 이슈 묶기용 대표(seed) 벡터. Gemini 768차원·L2 정규화 → NULL 허용(무관·보류). [KAN-302, 2026-07-24 추가]
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT chk_as_content_type
