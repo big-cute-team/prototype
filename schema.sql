@@ -96,6 +96,7 @@ COMMENT ON TABLE reporter_teams IS '기자 x 팀 조합별 공신력 티어';
 
 -- 3.2 article_summaries — AI 요약 콘텐츠 (서비스 중심 테이블)
 --   ※ 다른 테이블을 참조하지 않음 (여러 테이블의 참조 대상)
+--     (예외: subject_figure_id → figures. 이슈 주체의 사전 연결 [KAN-315])
 CREATE TABLE article_summaries (
   article_summary_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   title          VARCHAR(255) NOT NULL,         -- 제목
@@ -110,6 +111,10 @@ CREATE TABLE article_summaries (
   reels_image_url  TEXT,                        -- 릴스 풀스크린 배경 이미지 URL(계약 reelsImageUrl) [2026-07-20 추가]
   detail_image_url TEXT,                        -- 기사 세부 대표 이미지 URL(계약 detailImageUrl) [2026-07-20 추가]
   embedding      vector(768),                   -- 같은 이슈 묶기용 대표(seed) 벡터. Gemini 768차원·L2 정규화 → NULL 허용(무관·보류). [KAN-302, 2026-07-24 추가]
+  subject_type   VARCHAR(20),                   -- 이슈 주체 타입(figures.type 집합). plick-ai 응답 subject → NULL 허용(주체 없는 이슈) [KAN-315, 2026-07-27 추가]
+  subject_name   VARCHAR(255),                  -- 주체 표준 영어명 [KAN-315]
+  subject_mention VARCHAR(255),                 -- 주체 원문 표기(별칭 사전 대조·표시용) [KAN-315]
+  subject_figure_id BIGINT REFERENCES figures(figure_id), -- 사전 매칭된 인물. 미매칭 NULL(운영자 등록 대기) [KAN-315]
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT chk_as_content_type
@@ -119,7 +124,9 @@ CREATE TABLE article_summaries (
   CONSTRAINT chk_as_category
     CHECK (category IN ('TRANSFER','MATCH','FITNESS','OTHER')),
   CONSTRAINT chk_as_rumor_stage
-    CHECK (rumor_stage IS NULL OR rumor_stage IN ('RUMOR','IN_PROGRESS','OFFICIAL'))
+    CHECK (rumor_stage IS NULL OR rumor_stage IN ('RUMOR','IN_PROGRESS','OFFICIAL')),
+  CONSTRAINT chk_as_subject_type
+    CHECK (subject_type IS NULL OR subject_type IN ('PLAYER','MANAGER','COACH','OWNER','OTHER'))
 );
 COMMENT ON TABLE article_summaries IS '서비스 중심 테이블. content_type/status/category 3축 독립';
 
