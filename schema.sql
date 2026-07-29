@@ -66,6 +66,9 @@ CREATE TABLE figures (
   name_ko     VARCHAR(255) NOT NULL,
   type        VARCHAR(20)  NOT NULL,            -- PLAYER/MANAGER/COACH/OWNER/OTHER
   description VARCHAR(100),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(), -- 카탈로그 수정 시각 [KAN-144, 2026-07-02]
+  is_deleted  BOOLEAN NOT NULL DEFAULT false,     -- 소프트 삭제(조회는 is_deleted=false만) [KAN-144, 2026-07-02]
+  image_url   TEXT,                               -- 선수 디폴트 이미지 URL(요약 이미지 자동배정 1순위) [2026-07-16]
   CONSTRAINT chk_figures_type
     CHECK (type IN ('PLAYER','MANAGER','COACH','OWNER','OTHER'))
 );
@@ -96,7 +99,7 @@ COMMENT ON TABLE reporter_teams IS '기자 x 팀 조합별 공신력 티어';
 
 -- 3.2 article_summaries — AI 요약 콘텐츠 (서비스 중심 테이블)
 --   ※ 다른 테이블을 참조하지 않음 (여러 테이블의 참조 대상)
---     (예외: subject_figure_id → figures. 이슈 주체의 사전 연결 [KAN-315])
+--     (예외: figure_id → figures. 이슈 대표 주체의 사전 연결 [KAN-315])
 CREATE TABLE article_summaries (
   article_summary_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   title          VARCHAR(255) NOT NULL,         -- 제목
@@ -111,10 +114,7 @@ CREATE TABLE article_summaries (
   reels_image_url  TEXT,                        -- 릴스 풀스크린 배경 이미지 URL(계약 reelsImageUrl) [2026-07-20 추가]
   detail_image_url TEXT,                        -- 기사 세부 대표 이미지 URL(계약 detailImageUrl) [2026-07-20 추가]
   embedding      vector(768),                   -- 같은 이슈 묶기용 대표(seed) 벡터. Gemini 768차원·L2 정규화 → NULL 허용(무관·보류). [KAN-302, 2026-07-24 추가]
-  subject_type   VARCHAR(20),                   -- 이슈 주체 타입(figures.type 집합). plick-ai 응답 subject → NULL 허용(주체 없는 이슈) [KAN-315, 2026-07-27 추가]
-  subject_name   VARCHAR(255),                  -- 주체 표준 영어명 [KAN-315]
-  subject_mention VARCHAR(255),                 -- 주체 원문 표기(별칭 사전 대조·표시용) [KAN-315]
-  subject_figure_id BIGINT REFERENCES figures(figure_id), -- 사전 매칭된 인물. 미매칭 NULL(운영자 등록 대기) [KAN-315]
+  figure_id      BIGINT REFERENCES figures(figure_id), -- 이슈 대표 주체 인물. NULL=주체 없음/미매칭(운영자 등록 대기). 본문 사전매칭으로 선정, 24h 넘는 사가를 인물로 잇는 후보 필터에 사용 [KAN-315, 2026-07-29: FK 하나만 저장 — type/name/mention 미저장]
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT chk_as_content_type
@@ -124,9 +124,7 @@ CREATE TABLE article_summaries (
   CONSTRAINT chk_as_category
     CHECK (category IN ('TRANSFER','MATCH','FITNESS','OTHER')),
   CONSTRAINT chk_as_rumor_stage
-    CHECK (rumor_stage IS NULL OR rumor_stage IN ('RUMOR','IN_PROGRESS','OFFICIAL')),
-  CONSTRAINT chk_as_subject_type
-    CHECK (subject_type IS NULL OR subject_type IN ('PLAYER','MANAGER','COACH','OWNER','OTHER'))
+    CHECK (rumor_stage IS NULL OR rumor_stage IN ('RUMOR','IN_PROGRESS','OFFICIAL'))
 );
 COMMENT ON TABLE article_summaries IS '서비스 중심 테이블. content_type/status/category 3축 독립';
 
@@ -291,6 +289,7 @@ CREATE TABLE debate_votes (
   debate_id      BIGINT NOT NULL REFERENCES debates(debate_id), -- 투표는 토론 대상
   user_id        BIGINT NOT NULL REFERENCES users(user_id),
   option_type    VARCHAR(20),                   -- OPTION_A / OPTION_B
+  created_at     TIMESTAMPTZ NOT NULL DEFAULT now(), -- 최초 투표 시각
   updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(), -- 입장 바꿈 시각
   CONSTRAINT uq_debate_vote UNIQUE (user_id, debate_id), -- 중복 투표 방지(변경은 UPDATE)
   CONSTRAINT chk_dv_option_type
