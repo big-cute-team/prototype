@@ -154,6 +154,15 @@ CREATE TABLE unmatched_keywords (
 );
 COMMENT ON TABLE unmatched_keywords IS '사전 미매칭 키워드 큐. 처리하면 row DELETE';
 
+-- 3.19 ignored_keywords — 폐기 키워드(미매칭 큐 영구 차단 목록) [2026-08-05 추가]
+CREATE TABLE ignored_keywords (
+  ignored_keyword_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  keyword            VARCHAR(255) NOT NULL,
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  CONSTRAINT uq_ignored_keyword UNIQUE (keyword) -- 같은 키워드 중복 등재 방지
+);
+COMMENT ON TABLE ignored_keywords IS '어드민이 폐기한 키워드. 수집이 미매칭 큐 적재 시 건너뜀(대소문자 무시 비교). 해제하면 row DELETE';
+
 -- 3.18 article_status_logs — 발행/폐기 상태 전이 이력(시점 로그)
 CREATE TABLE article_status_logs (
   article_status_log_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
