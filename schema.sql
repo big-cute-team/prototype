@@ -109,7 +109,8 @@ CREATE TABLE article_summaries (
   status         VARCHAR(20) NOT NULL,          -- 발행 워크플로 (생성 시 REVIEW/IRRELEVANT)
   category       VARCHAR(20) NOT NULL,          -- 게시글 유형(dedup 라우팅 키)
   rumor_stage    VARCHAR(20),                   -- 루머 단계(임시·향후) → NULL 허용
-  published_at   TIMESTAMPTZ,                   -- 발행 시점에 채움 → NULL 허용. 피드 정렬 기준
+  published_at   TIMESTAMPTZ,                   -- 발행(검수 완료) 시점에 채움 → NULL 허용. 발행 이력용
+  source_published_at TIMESTAMPTZ,              -- 묶인 원문들의 MIN(posted_at) 비정규화. 발행 시 계산·기록, 피드 정렬·표기 기준. 백필 전 NULL [KAN-397, 2026-08-25 추가]
   image_url      TEXT,                          -- 홈 카드 대표 이미지 URL(운영 중 직접 입력, 계약 mainImageUrl) [2026-06-29 추가]
   reels_image_url  TEXT,                        -- 릴스 풀스크린 배경 이미지 URL(계약 reelsImageUrl) [2026-07-20 추가]
   detail_image_url TEXT,                        -- 기사 세부 대표 이미지 URL(계약 detailImageUrl) [2026-07-20 추가]
@@ -140,7 +141,8 @@ CREATE TABLE raw_articles (
   reporter_tier      INT,                       -- 처리 시점 기자 티어 스냅샷(비정규화)
   content            TEXT NOT NULL,             -- 본문 즉시 채움(AI 입력)
   source_url         TEXT,                      -- 원문(트윗) 링크. 기획서 4.4 "원문 링크 항상 제공" [2026-06-29 추가]
-  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+  created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  posted_at          TIMESTAMPTZ                -- 원문(트윗)이 X에 올라온 시각(X API tweet.created_at). 수집 시각(created_at)과 구분. 백필 전 NULL [KAN-401, 2026-08-25 추가]
 );
 COMMENT ON TABLE raw_articles IS '원문 기사(본문 포함). reporter_tier는 처리 시점 스냅샷';
 
@@ -318,6 +320,9 @@ CREATE TRIGGER trg_dv_updated_at
 -- F-1. 문서 11장 확정 인덱스 (조회 경로별로 도출)
 -- 경로1: 피드 조회 — PUBLISHED만 + 발행시각 최신순 + 커서
 CREATE INDEX idx_feed ON article_summaries (status, published_at DESC);
+-- 경로1(A'): 피드 조회 신기준 — 원문 최초 발행 시각(source_published_at) 최신순 keyset.
+-- 정렬 기준 전환(KAN-397) 후 idx_feed를 대체. 구 인덱스 제거는 전환 안정화 후 판단 [2026-08-25 추가]
+CREATE INDEX idx_feed_source ON article_summaries (status, source_published_at DESC);
 -- 경로1(B): 개인화 피드 — team_id로 요약 찾기 (커버링)
 CREATE INDEX idx_tt_team ON team_tags (team_id, article_summary_id);
 -- 경로2: 댓글 목록 — 글별 + 시간순 (filesort 제거). 방향 무관이라 DESC 미지정
